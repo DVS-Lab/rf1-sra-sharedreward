@@ -34,13 +34,16 @@ It does not replace or overwrite the completed full-trial analysis.
 
 ## First phase-resolved production run (2026-10-05)
 
-The Linux2 inventory and PI confirmation establish that canonical RF1 L1/L2
-has not yet run here. `code/phase_resolved_activation.py` now coordinates
-canonical EV generation, rendering, an audited two-subject pilot, activation
-L1, fixed-effects L2, and final verification. Outputs belong under this
-repository's `derivatives/fsl/`, not the pooled full-trial tree.
+The [completed Linux2 audit](logs/records/phase-resolved-20261005-144746/audit.md)
+verified canonical phase-resolved **activation** for 655 runs from 346 RF1 baseline
+participants before final imaging QC. Outputs belong under this repository's
+`derivatives/fsl/`, not the pooled full-trial tree.
 
 See [docs/PHASE_RESOLVED_PRODUCTION.md](docs/PHASE_RESOLVED_PRODUCTION.md).
+
+For Pari and Shenghan's RF1-only paper, use the [Wave 1 group-model handoff](docs/WAVE1_GROUP_MODELS.md).
+It applies Cooper's existing run decisions to these images, distinguishes the earlier
+VS and DMN analyses, and keeps participant tables out of Git.
 
 ## Inputs
 
