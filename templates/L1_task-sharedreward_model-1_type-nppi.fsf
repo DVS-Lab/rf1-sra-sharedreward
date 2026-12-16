@@ -1,4 +1,7 @@
 
+# Source for code/dmn_nppi_design.py, NOT a standalone design. The renderer
+# expands the historical single miss into decision/outcome and remaps both
+# the interaction EVs and the contrast matrices before calling feat_model.
 # FEAT version number
 set fmri(version) 6.00
 
@@ -33,7 +36,7 @@ set fmri(sscleanup_yn) 0
 set fmri(outputdir) "OUTPUT"
 
 # TR(s)
-set fmri(tr) 1.615
+set fmri(tr) TR_INFO
 
 # Total volumes
 set fmri(npts) NVOLUMES
@@ -109,7 +112,7 @@ set fmri(st_file) ""
 set fmri(bet_yn) 1
 
 # Spatial smoothing FWHM (mm)
-set fmri(smooth) 6
+set fmri(smooth) 0
 
 # Intensity normalization
 set fmri(norm_yn) 0
@@ -212,7 +215,7 @@ set fmri(rendertype) 1
 set fmri(bgimage) 1
 
 # Create time series plots
-set fmri(tsplot_yn) 1
+set fmri(tsplot_yn) 0
 
 # Registration to initial structural
 set fmri(reginitial_highres_yn) 0
@@ -266,7 +269,7 @@ set fmri(regstandard_nonlinear_warpres) 10
 set fmri(paradigm_hp) 200
 
 # Total voxels
-set fmri(totalVoxels) 54942300
+set fmri(totalVoxels) TOTAL_VOXELS
 
 
 # Number of lower-level copes feeding into higher-level analysis

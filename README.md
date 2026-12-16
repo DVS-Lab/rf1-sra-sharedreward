@@ -45,6 +45,10 @@ For Pari and Shenghan's RF1-only paper, use the [Wave 1 group-model handoff](doc
 It applies Cooper's existing run decisions to these images, distinguishes the earlier
 VS and DMN analyses, and keeps participant tables out of Git.
 
+The [DMN nPPI pilot](docs/DMN_NPPI_PILOT.md) is separate: one retained Wave 1
+pair, two phase-resolved L1 fits and a fixed-effects L2. It does not launch
+the cohort or replace activation or full-trial VS PPI.
+
 ## Inputs
 
 Default Temple paths are configurable through environment variables:

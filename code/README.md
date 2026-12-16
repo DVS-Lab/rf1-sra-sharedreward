@@ -14,6 +14,7 @@
 | tSNR | `compute_tsnr.py` | voxel map and JSON summary; optional fixed-reference-mask intersection and coverage |
 | L1 activation | `run_L1stats.sh` → `L1stats.sh` | 14-EV/34-contrast FEAT directories |
 | L2 fixed effects | `build_L2_manifest.py`, `run_L2stats.sh` → `L2stats.sh` | two-run fixed-effects GFEAT directories |
+| Wave 1 DMN nPPI pilot | [run_dmn_nppi_pilot_linux2.sh](run_dmn_nppi_pilot_linux2.sh) → `run_dmn_nppi_pilot.py` | isolated [two-run model and audits](../docs/DMN_NPPI_PILOT.md) |
 | Run records | `run_logged.sh` | local raw log + tracked compact record |
 
 All active paths and naming functions live in `project_config.sh`. Linux2 is the sole RF1 upstream. `TARGET_FWHM_MM` defaults to the approved 6-mm total classic-FWHM target and is encoded in smoothed BOLD and L1/L2 names.
@@ -52,7 +53,7 @@ Run major smoothing and FEAT steps through `run_logged.sh` and place compact sum
 - FEAT smoothing is 0;
 - every task EV, including `C_neu`, has per-EV temporal filtering disabled;
 - L2 is fixed effects and requires complete runs 1 and 2;
-- connectivity templates are not yet revalidated;
+- only the DMN pilot adapts the historical network design; the general-purpose workers remain activation-only;
 - L3 is not standardized in this pass.
 
 Historical behavioral, ROI, PPI/nPPI, and L3 scripts remain in Git history or clearly non-active locations. See `WORKFLOW_AUDIT.md` before reusing them.

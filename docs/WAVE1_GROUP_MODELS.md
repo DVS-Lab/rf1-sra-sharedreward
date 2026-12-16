@@ -172,14 +172,16 @@ If a different extraction/support is approved, supply its provenance and
 values explicitly. Participant-specific `neural_runs` must match Cooper's
 retained runs exactly.
 
-**H3:** inspect the Linux2 inventory before launching more jobs. For a candidate,
+**H3:** the [Linux2 inventory](../logs/records/20261216-080108_wave1-group-inputs-20261216-080108-3641317.md)
+found the existing full-trial VS PPI, not a verified phase-resolved DMN cohort.
+Use the [DMN physiology pilot](DMN_NPPI_PILOT.md) for one retained pair.
+For a candidate,
 verify subject/session/retained L1 parents, canonical outcome and decision
 timing, 6-mm harmonized input/no additional smoothing, confounds, WM/CSF or
 network nuisance treatment as applicable, physiological time series, exact
 DMN component/derivation and VS localization, interaction vectors in actual
-`design.con`, and COPE/VARCOPE, grid and estimability. If no suitable outputs
-exist, agree on the primary direction, then pilot phase-specific connectivity
-on both runs of one retained participant before a full cohort launch. Do not
+`design.con`, and COPE/VARCOPE, grid and estimability. Before a cohort launch,
+review the pilot and confirm the primary direction and VS localizer. Do not
 use the physiology/main-network contrast or substitute vmPFC for the DMN.
 
 After verification, import the signed connectivity estimates as `K_FS` and

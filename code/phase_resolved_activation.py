@@ -190,9 +190,9 @@ def check_l1(p, contrasts, reference):
     return neutral_zeroed
 
 
-def check_l2(directory, parents, contrasts, reference):
+def check_l2(directory, parents, contrasts, reference, *, ncopeinputs=34):
     s = settings(directory / "design.fsf")
-    for key, value in (("level", 2), ("mixed_yn", 3), ("npts", 2), ("ncopeinputs", 34)):
+    for key, value in (("level", 2), ("mixed_yn", 3), ("npts", 2), ("ncopeinputs", ncopeinputs)):
         require(float(s[f"fmri({key})"]) == value, f"Wrong L2 {key}")
     require([Path(s[f"feat_files({i})"]).resolve() for i in (1, 2)] == [p.resolve() for p in parents], "Wrong L2 parents/order")
     for number, _, vector in contrasts:
