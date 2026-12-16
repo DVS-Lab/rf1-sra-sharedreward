@@ -16,7 +16,9 @@ for cohort arithmetic, verified Linux2 execution and outstanding decisions.
 
 2026-12-16: the [Wave 1 pilot](../docs/DMN_NPPI_PILOT.md) restores the DMN
 branch of the old network workflow in isolation. Its 35 COPEs are not
-activation or full-trial VS PPI estimates. It is not a production release.
+activation or full-trial VS PPI estimates. After the pilot passed, a
+[separate cohort launcher](../docs/DMN_NPPI_WAVE1.md) was added. Only a
+successful production audit releases the FS/FC input list.
 
 ## Scientific model comparison
 

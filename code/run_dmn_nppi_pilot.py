@@ -20,7 +20,8 @@ MASKS = ROOT / "masks/networkmasks"
 REFERENCE = ROOT / "resources/rf1_MNI152NLin6Asym_reference_grid.nii.gz"
 
 
-def select_pair(handoff, subject=None):
+def retained_runs(handoff):
+    """Shared enrollment gate for the pilot and the full imaging cohort."""
     summary = json.loads((handoff / "summary.json").read_text())
     require(summary["live_image_checks"] is True, "Use a handoff built with --check-images")
     evidence = json.loads((handoff / "provenance.json").read_text())["source_files"]
@@ -32,6 +33,13 @@ def select_pair(handoff, subject=None):
     runs = index(rows(handoff / "run_exclusions.tsv"), "participant_id", "run")
     kept = {key for key, row in runs.items() if row["disposition"] == "retained" and row["session_id"] == "ses-01"}
     require(kept == ledger and len(kept) == summary["retained_runs"], "Handoff differs from retained runs")
+    require(all(re.fullmatch(r"sub-\d{5}", pid) and r in ("1", "2") for pid, r in kept),
+            "Unexpected RF1 participant or run")
+    return kept
+
+
+def select_pair(handoff, subject=None):
+    kept = retained_runs(handoff)
     pairs = sorted(pid for pid, r in kept if r == "1" and (pid, "2") in kept)
     require(pairs, "No retained pair")
     pid = "sub-"+subject.removeprefix("sub-") if subject else pairs[0]
@@ -133,15 +141,22 @@ def check_inputs(fsf, p, series, bold):
                 and s[f"fmri(convolve{i})"] == "0", f"Incorrect network EV{i}")
 
 
-def fit_run(info, contrasts, reference, ident):
+def check_fit(info, contrasts, reference):
     root, bold = info["root"], info["bold"]
     feat = root.with_suffix(".feat")
-    command(root.parent, "feat", "feat", root.with_suffix(".fsf"))
     check_inputs(feat / "design.fsf", info["p"], info["series"], bold)
     report = design.check_design(feat / "design", contrasts, bold.shape[3], info["nconfounds"])
     act.check_maps(feat, [i for i, _, task in contrasts if not task[6:9].any()], reference)
-    # Identical to the activation worker: images are already in standard space.
     grid(feat / "mean_func.nii.gz", reference, 3)
+    return report
+
+
+def fit_run(info, contrasts, reference, ident):
+    root = info["root"]
+    feat = root.with_suffix(".feat")
+    command(root.parent, "feat", "feat", root.with_suffix(".fsf"))
+    report = check_fit(info, contrasts, reference)
+    # Identical to the activation worker: images are already in standard space.
     reg = feat / "reg"
     reg.mkdir(exist_ok=True)
     for name in ("example_func2standard.mat", "standard2example_func.mat"):
@@ -153,6 +168,22 @@ def fit_run(info, contrasts, reference, ident):
 
 def save(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def fit_pair(root, parents, contrasts, reference):
+    fsf, gfeat = root.with_suffix(".fsf"), root.with_suffix(".gfeat")
+    fsf.write_text(design.render_l2(parents, root))
+    design.check_l2_settings(fsf, parents)
+    command(root.parent, "fixed-effects", "feat", fsf)
+    design.check_l2_settings(gfeat / "design.fsf", parents)
+    act.check_l2(gfeat, parents, contrasts, reference, ncopeinputs=35)
+    return gfeat
+
+
+def sources(handoff, maps):
+    files = [handoff / f for f in ("summary.json", "provenance.json", "run_exclusions.tsv", "activation_inputs.tsv")]
+    return files + [design.L1, design.L2, act.TEMPLATE, ROOT / "templates/CONTRAST_CROSSWALK.tsv",
+                    REFERENCE, MASKS / "RSN10.sha256", *maps.values()]
 
 
 def pilot(handoff, tag, subject, design_only):
@@ -169,12 +200,9 @@ def pilot(handoff, tag, subject, design_only):
     folder.mkdir(parents=True)
     print(f"Private pilot: {base}\nOne retained RF1 ses-01 pair; inputs: {handoff.name}", flush=True)
     print("DMN=3; ECN=7; ten independent spatial fits. COPE14=FS; COPE16=FC; 35=mainnet.")
-    sources = [handoff / f for f in ("summary.json", "provenance.json", "run_exclusions.tsv", "activation_inputs.tsv")]
-    sources += [design.L1, design.L2, act.TEMPLATE, ROOT / "templates/CONTRAST_CROSSWALK.tsv",
-                REFERENCE, MASKS / "RSN10.sha256", *maps.values()]
     save(base / "provenance.json", dict(participant_id=f"sub-{sub}", session_id="ses-01", runs=[1, 2],
          fsl=(Path(os.environ["FSLDIR"]) / "etc/fslversion").read_text().strip(),
-         network_order=design.NETWORKS, files=[act.fingerprint(path) for path in sources]))
+         network_order=design.NETWORKS, files=[act.fingerprint(path) for path in sources(handoff, maps)]))
     act.check_l2(units[0]["l2"], [p["feat"] for p in units],
                  [c for c in contrasts if c[0] in CONTRASTS], reference)
     planned = [prepare(i, p, folder / f"run-{i}", maps, reference, contrasts)
@@ -187,13 +215,8 @@ def pilot(handoff, tag, subject, design_only):
         jobs = [pool.submit(fit_run, info, contrasts, reference, ident) for info in planned]
         parents = [job.result() for job in jobs]
     root = folder / units[0]["l2"].stem.replace("type-act_", "type-nppi-dmn_")
-    fsf, gfeat = root.with_suffix(".fsf"), root.with_suffix(".gfeat")
-    fsf.write_text(design.render_l2(parents, root))
-    design.check_l2_settings(fsf, parents)
     print("Both L1s passed. Fitting L2 fixed effects on runs 1 + 2.", flush=True)
-    command(folder, "fixed-effects", "feat", fsf)
-    design.check_l2_settings(gfeat / "design.fsf", parents)
-    act.check_l2(gfeat, parents, contrasts, reference, ncopeinputs=35)
+    gfeat = fit_pair(root, parents, contrasts, reference)
     targets = {short: locations(gfeat, i, True) for i, (short, _) in CONTRASTS.items()}
     save(base / "completion.json", dict(status="pilot_only", l1=list(map(str, parents)), l2=str(gfeat),
          maps=targets, contrasts_checked=[i for i, _, task in contrasts if not task[6:9].any()]))

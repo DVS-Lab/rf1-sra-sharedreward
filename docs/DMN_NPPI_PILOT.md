@@ -77,7 +77,7 @@ masks, finite estimates, z statistics and in-mask variances. See
 the attempt and inspect the failing step's log, FEAT `report_log.html` and
 `logs/` under the private tree.
 
-Review the pilot before scaling. A future cohort run must follow retained
-runs, using the actual L1 for one-run cases and L2 only for retained pairs.
-No pilot file is automatically promoted to the manuscript or the general
-activation workflow.
+The [Linux2 pilot passed](../logs/records/20261216-113439_dmn-nppi-pilot-20261216-113439-2177967.md).
+The [cohort launcher](DMN_NPPI_WAVE1.md) follows retained runs, using the
+actual L1 for one-run cases and L2 only for retained pairs. No pilot file
+is promoted to the manuscript or the general activation workflow.

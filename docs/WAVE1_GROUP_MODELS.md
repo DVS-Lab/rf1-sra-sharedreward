@@ -174,14 +174,16 @@ retained runs exactly.
 
 **H3:** the [Linux2 inventory](../logs/records/20261216-080108_wave1-group-inputs-20261216-080108-3641317.md)
 found the existing full-trial VS PPI, not a verified phase-resolved DMN cohort.
-Use the [DMN physiology pilot](DMN_NPPI_PILOT.md) for one retained pair.
+The [technical pilot passed](../logs/records/20261216-113439_dmn-nppi-pilot-20261216-113439-2177967.md).
+Use the [RF1-only production workflow](DMN_NPPI_WAVE1.md) for DMN physiology
+and whole-brain interaction maps. Its audited input table is not a VS extraction.
 For a candidate,
 verify subject/session/retained L1 parents, canonical outcome and decision
 timing, 6-mm harmonized input/no additional smoothing, confounds, WM/CSF or
 network nuisance treatment as applicable, physiological time series, exact
 DMN component/derivation and VS localization, interaction vectors in actual
-`design.con`, and COPE/VARCOPE, grid and estimability. Before a cohort launch,
-review the pilot and confirm the primary direction and VS localizer. Do not
+`design.con`, and COPE/VARCOPE, grid and estimability. Before extracting K,
+freeze the VS localizer and support rule. Do not
 use the physiology/main-network contrast or substitute vmPFC for the DMN.
 
 After verification, import the signed connectivity estimates as `K_FS` and
