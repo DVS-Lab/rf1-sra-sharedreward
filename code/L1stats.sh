@@ -19,10 +19,14 @@ for name in "${required[@]}";do [[ -s "${ev}_${name}.txt" ]]||{ echo "ERROR: req
 [[ -f "$data" ]]||{ echo "ERROR: target-smoothed BOLD missing: $data" >&2;exit 1;};[[ -s "$confounds" ]]||{ echo "ERROR: confounds missing: $confounds" >&2;exit 1;};[[ -f "$template" ]]||{ echo "ERROR: template missing: $template" >&2;exit 1;}
 shape_dec=10;shape_out=10;[[ -s "${ev}_missed_decision.txt" ]]&&shape_dec=3;[[ -s "${ev}_missed_outcome.txt" ]]&&shape_out=3
 printf 'L1 activation plan\n  BOLD: %s\n  confounds: %s\n  EV prefix: %s\n  target FWHM: %s mm\n  FEAT smoothing: 0 mm\n  output: %s.feat\n' "$data" "$confounds" "$ev" "$TARGET_FWHM_MM" "$output"
-[[ "$mode" == dry-run ]]&&exit 0
-for cmd in fslnvols fslval;do command -v "$cmd">/dev/null||{ echo "ERROR: $cmd is unavailable; load FSL" >&2;exit 1;};done
-nvol="$(fslnvols "$data" | tr -d '[:space:]')";tr="$(fslval "$data" pixdim4 | tr -d '[:space:]')";[[ "$nvol" =~ ^[0-9]+$ ]]||{ echo 'ERROR: invalid nvolumes' >&2;exit 1;};awk -v x="$tr" 'BEGIN{exit !(x>0)}'||{ echo 'ERROR: invalid TR' >&2;exit 1;}
 featdir="${output}.feat"
+raw="${BIDS_ROOT}/sub-${sub}/ses-${session}/func/${stem}_echo-2_part-mag_bold.nii.gz"
+timing_args=("$data" "$raw" --template "$template")
+if (( ! overwrite )); then timing_args+=(--existing "$featdir"); fi
+timing="$(python3 "$SCRIPT_DIR/l1_timing.py" "${timing_args[@]}")"
+read -r nvol tr <<< "$timing"
+echo "  Verified BOLD timing: $nvol volumes, TR=$tr seconds"
+[[ "$mode" == dry-run ]] && exit 0
 if [[ -e "$featdir" ]]; then
   if (( ! overwrite )); then [[ -f "$featdir/cluster_mask_zstat1.nii.gz" && -f "$featdir/stats/cope34.nii.gz" ]] && { echo "Complete output exists; skipping: $featdir"; exit 0; }; echo "ERROR: incomplete output exists; use --overwrite: $featdir" >&2; exit 1; fi
   case "$featdir" in "$FSL_DERIVATIVES_ROOT"/*) rm -rf -- "$featdir" ;; *) echo 'ERROR: refusing removal outside derivative root' >&2; exit 1 ;; esac

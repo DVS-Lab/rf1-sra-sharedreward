@@ -89,6 +89,20 @@ def paths(key, env):
         l2=directory / f"L2_task-sharedreward_ses-{ses}_model-1_type-act_smTo-6.gfeat")
 
 
+def check_acquisition(p, bold):
+    # The Linux2 contrasts-only importer does not need the task checkout on sys.path.
+    import l1_timing
+
+    def read_header(path):
+        image = nib.load(path)
+        require(len(image.shape) == 4, f"Expected 4D BOLD: {path}")
+        return image.shape[3], float(image.header.get_zooms()[3])
+
+    raw = p["events"].with_name(p["events"].name.removesuffix("_events.tsv") + "_echo-2_part-mag_bold.nii.gz")
+    l1_timing.validate(raw, bold.shape[3], float(bold.header.get_zooms()[3]), read_header)
+    return raw, raw.with_suffix("").with_suffix(".json")
+
+
 def event_rows(path):
     result = defaultdict(list)
     with path.open() as h:
@@ -276,7 +290,7 @@ def main():
                      "resources/rf1_MNI152NLin6Asym_reference_grid.nii.gz",
                      "code/phase_resolved_activation.py", "code/project_config.sh", "code/BIDSto3col.sh",
                      "code/gen3colfiles.sh", "code/run_gen3colfiles.sh", "code/L1stats.sh",
-                     "code/run_L1stats.sh", "code/L2stats.sh", "code/run_L2stats.sh"):
+                     "code/l1_timing.py", "code/run_L1stats.sh", "code/L2stats.sh", "code/run_L2stats.sh"):
         sources.append(fingerprint(ROOT / relative))
     neutral_pairs = set()
     for key, p in units.items():
@@ -289,7 +303,8 @@ def main():
         bold = nib.load(str(p["bold"]))
         require(len(bold.shape) == 4 and bold.shape[:3] == reference.shape[:3]
                 and np.allclose(bold.affine, reference.affine, atol=1e-4, rtol=0), f"Wrong BOLD grid: {p['bold']}")
-        require(np.isfinite(bold.header.get_zooms()[3]) and bold.header.get_zooms()[3] > 0, "Invalid BOLD TR")
+        raw, sidecar = check_acquisition(p, bold)
+        sources.extend([fingerprint(raw, True), fingerprint(sidecar)])
         conf = np.loadtxt(p["confounds"], ndmin=2)
         require(conf.shape[0] == bold.shape[3] and np.isfinite(conf).all(), f"Invalid confounds: {key}")
         for label in LABELS:

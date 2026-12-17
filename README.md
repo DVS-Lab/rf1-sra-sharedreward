@@ -50,6 +50,19 @@ The [DMN nPPI pilot](docs/DMN_NPPI_PILOT.md) passed on Linux2. Use the
 This is a separate outcome-phase model; it does not replace activation or
 the pooled full-trial VS PPI.
 
+## L1 timing
+
+Activation and the DMN nPPI workflow use the actual run's timing. The nPPI
+renderer also checks its parent activation design. The seed-PPI template uses
+the same placeholders but seed PPI remains unreleased.
+`code/L1stats.sh` requires Python 3 and FSL (`fslnvols`, `fslval`) even for a
+dry run. Keep the matching raw echo-2 magnitude NIfTI and JSON under
+`BIDS_ROOT`. Volume count and TR must agree with the analysis image and
+the sidecar's `RepetitionTime` (seconds, tolerance 0.00001 s for TR).
+A nonstandard but consistent TR is allowed. A conflicting existing
+`design.fsf` stops reuse; inspect it and plan a separate refit if needed.
+No existing fits or exclusion decisions are changed by this update.
+
 ## Inputs
 
 Default Temple paths are configurable through environment variables:

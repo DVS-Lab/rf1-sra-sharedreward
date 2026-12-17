@@ -74,6 +74,9 @@ class DMNPilot(unittest.TestCase):
         bold = nib.Nifti1Image(rng.normal(500, 12, (6, 6, 6, 255)).astype("f"), np.eye(4))
         bold.header.set_zooms((1, 1, 1, 1.72))
         nib.save(bold, p["bold"])
+        p["events"] = run / "test_events.tsv"
+        nib.save(bold, run / "test_echo-2_part-mag_bold.nii.gz")
+        (run / "test_echo-2_part-mag_bold.json").write_text('{"RepetitionTime":1.72}')
         np.savetxt(p["confounds"], rng.normal(size=(255, 6)))
         text = act.TEMPLATE.read_text().replace("EVDIR", str(p["ev"]))
         for i, label in enumerate(act.LABELS, 1):
@@ -85,7 +88,7 @@ class DMNPilot(unittest.TestCase):
                 np.savetxt(ev, [[t, 1, 1] for t in sorted(rng.choice(388, 6, replace=False))])
             if i in (10, 11):
                 text = text.replace("SHAPE_"+label.upper(), "10" if i in missing else "3")
-        (run / "design.fsf").write_text(text)
+        (run / "design.fsf").write_text(text.replace("TR_INFO", "1.72").replace("NVOLUMES", "255"))
         series = {k: run / f"map-{k}.txt" for k in range(10)}
         for path in series.values():
             np.savetxt(path, rng.normal(size=255))

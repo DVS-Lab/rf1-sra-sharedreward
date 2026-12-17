@@ -2,7 +2,10 @@
 import re
 from pathlib import Path
 
+import nibabel as nib
 import numpy as np
+
+import l1_timing
 
 import phase_resolved_activation as act
 from phase_resolved_activation import ROOT, require
@@ -46,6 +49,13 @@ def contract():
     return contrasts
 
 
+def acquisition_tr(p, bold):
+    act.check_acquisition(p, bold)
+    tr = float(bold.header.get_zooms()[3])
+    l1_timing.check_fsf(p["feat"] / "design.fsf", bold.shape[3], tr)
+    return tr
+
+
 def render_l1(p, series, output, contrasts, bold):
     """Use the historical header, network EVs, interaction options and contrast masks."""
     text = L1.read_text()
@@ -54,7 +64,7 @@ def render_l1(p, series, output, contrasts, bold):
     header, rest = text.split("set fmri(evtitle1)", 1)
     header = header.replace("set fmri(evs_orig) 36", f"set fmri(evs_orig) {N_ORIG}")
     header = header.replace("set fmri(evs_real) 59", f"set fmri(evs_real) {N_REAL}")
-    for key, value in {"TR_INFO": float(bold.header.get_zooms()[3]), "NVOLUMES": bold.shape[3],
+    for key, value in {"TR_INFO": acquisition_tr(p, bold), "NVOLUMES": bold.shape[3],
                        "TOTAL_VOXELS": int(np.prod(bold.shape)), "OUTPUT": output,
                        "CONFOUNDEVS": p["confounds"], "DATA": p["bold"]}.items():
         header = header.replace(key, str(value))

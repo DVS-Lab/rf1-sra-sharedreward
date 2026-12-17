@@ -106,6 +106,7 @@ def prepare(run, p, folder, maps, reference, contrasts):
     print(f"Run {run}: checking activation EVs, mask, BOLD and confounds", flush=True)
     act.check_l1(p, contrasts[:34], reference)
     bold = grid(p["bold"], reference, 4)
+    design.acquisition_tr(p, bold)
     npts = bold.shape[3]
     conf = np.loadtxt(p["confounds"], ndmin=2)
     require(conf.shape[0] == npts and conf.shape[1] and np.isfinite(conf).all(), "Bad confounds")
@@ -128,7 +129,8 @@ def prepare(run, p, folder, maps, reference, contrasts):
 
 def check_inputs(fsf, p, series, bold):
     s = act.settings(fsf)
-    require(np.isclose(float(s["fmri(tr)"]), bold.header.get_zooms()[3]) and
+    require(float(s["fmri(npts)"]) == bold.shape[3] and
+            np.isclose(float(s["fmri(tr)"]), design.acquisition_tr(p, bold), rtol=0, atol=1e-5) and
             Path(s["feat_files(1)"]) == p["bold"] and
             Path(s["confoundev_files(1)"]) == p["confounds"], "BOLD, TR or confounds changed")
     for i, label in enumerate(act.LABELS, 1):
@@ -183,7 +185,7 @@ def fit_pair(root, parents, contrasts, reference):
 def sources(handoff, maps):
     files = [handoff / f for f in ("summary.json", "provenance.json", "run_exclusions.tsv", "activation_inputs.tsv")]
     return files + [design.L1, design.L2, act.TEMPLATE, ROOT / "templates/CONTRAST_CROSSWALK.tsv",
-                    REFERENCE, MASKS / "RSN10.sha256", *maps.values()]
+                    ROOT / "code/l1_timing.py", REFERENCE, MASKS / "RSN10.sha256", *maps.values()]
 
 
 def pilot(handoff, tag, subject, design_only):

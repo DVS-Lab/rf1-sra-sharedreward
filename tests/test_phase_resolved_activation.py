@@ -35,6 +35,9 @@ class PhaseResolved(unittest.TestCase):
         bold = nib.Nifti1Image(np.ones((3, 3, 3, 64), dtype=np.float32), self.ref.affine)
         bold.header.set_zooms((2.7, 2.7, 2.97, 2.02))
         nib.save(bold, self.p["bold"])
+        raw = self.p["events"].with_name("sub-12345_ses-01_task-sharedreward_run-1_echo-2_part-mag_bold")
+        nib.save(bold, raw.with_suffix(".nii.gz"))
+        raw.with_suffix(".json").write_text('{"RepetitionTime":2.02}')
         np.savetxt(self.p["confounds"], np.zeros((64, 1)))
         self.p["events"].write_text("onset\tduration\ttrial_type\n" + "".join(
             f"{i}\t0.5\t{label}\n" for i, label in enumerate(phase.LABELS) if i not in phase.OPTIONAL))
