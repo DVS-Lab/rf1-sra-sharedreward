@@ -46,8 +46,10 @@ only after a final read of both contrasts for every participant. COPE14 is
 friend vs stranger and COPE16 friend vs computer, both win minus loss.
 For a pair, the selected map is `copeN.feat/stats/cope1.nii.gz`; for a
 single run it is `stats/copeN.nii.gz`. Use the manifest, not directory
-counts. These are whole-brain interactions. [VS localization and extraction](WAVE1_GROUP_MODELS.md)
-are still needed for K_FS and K_FC.
+counts. These are whole-brain interactions. The [December 16 production](../logs/records/20261216-193346_dmn-nppi-wave1-20261216-193346-440700.md)
+passed. Next use [VS localization and extraction](WAVE1_VS.md) for K_FS and K_FC.
+That workflow reads the original production snapshot and checks timing with
+the new validator. Do not resume or refit the completed production to extract ROIs.
 
 ## After an interruption or failure
 

@@ -12,7 +12,7 @@ derivative, not in a run record or the public repository.
 |---|---|
 | RF1 outcome-phase activation | [Production audit](../logs/records/phase-resolved-20261005-144746/audit.md): 655 runs, 346 people before imaging exclusions. For the retained sample use **COPE14** for friend minus stranger and **COPE16** for friend minus computer, each comparing win minus loss. COPE17 is a different, win-only contrast. |
 | Full-trial VS-seeded PPI | This ran on Linux2. The [October run record](https://github.com/DVS-Lab/sharedreward-aging/blob/edda83a3597e8d1f168abf11ba000fe55318939c/logs/records/20261019-091356_L3-FLAME1-age-interactions-20261019-091356.md) and its retained-subject readiness table document activation and PPI. The handoff selects its RF1 rows only. The provisional VS seed, full-trial events, and earlier group models are not the registered outcome-phase VS–DMN estimates. |
-| DMN network PPI (nPPI) | There is evidence of actual historical analysis, not just templates. The [SANS extractions](../derivatives/group_means/SANS) contain four nPPI cluster series and five nPPI series extracted in a thresholded VS mask, each with 93 values. The VS extracts include COPE14; there is no corresponding COPE16 VS extract in that set. [L1](../templates/L1_task-sharedreward_model-1_type-nppi.fsf) and [example L2](../templates/archive/L2_nppi_10402.fsf) document the historical model. Those extracts do not establish a participant/visit/run join, the current 315-person roster, or today's seed, timing and preprocessing. Do not join them by row position. No current audited outcome-phase connectivity cohort was found in the two repositories. |
+| DMN network PPI (nPPI) | [Current production](../logs/records/20261216-193346_dmn-nppi-wave1-20261216-193346-440700.md) passed on Linux2: 581 L1, 266 paired L2 and 49 singles, 630 outcome-phase FS/FC maps for the same 315 participants. Earlier [SANS extractions](../derivatives/group_means/SANS) with 93 rows are historical only. Never join them by row position. |
 
 The [registration](https://doi.org/10.17605/OSF.IO/F5TV6) specifies outcome-related
 VS–DMN coupling, a Smith et al. (2009) DMN, and a reward > loss functional VS
@@ -151,50 +151,21 @@ Add these flags to the build, always using a new dated output:
 
 ## Neural outcomes
 
-**H2:** freeze the localized VS mask (reward > loss, anatomical constraint,
-localizer provenance, threshold/independence, grid and support policy) before
-examining partner or age associations. No historical mask is the default.
-If the team selects a **common** within-ROI support (run mask and positive
-VARCOPE across both contrasts and all retained participants), extract as follows.
-Inspect the number of voxel locations retained and `vs_coverage.tsv`; do not
-assume all of the localized VS survived. This command makes subject-level
-mean *COPE betas*, not means of z statistics:
+For **H2 and H3**, follow the [functional VS workflow](WAVE1_VS.md).
+Run one RF1-only activation COPE10 group model and extract activation and
+DMN nPPI COPE14 and COPE16 on identical VS support. Use the completed
+production models, not the older VS seed or the activation-only extractor.
+
+After checking the common support, set `out` to the private completed VS
+directory. Include both flags with the other approved inputs in a fresh
+handoff build:
 
 ```bash
-"$py" code/wave1_extract_vs.py --activation-inputs "$handoff/activation_inputs.tsv" \
-  --localized-vs-mask "$localized_vs" --localizer-decision "$localizer_note" \
-  --use-common-support --output "$new_roi_dir"
+--roi-measures "$out/neural_roi.tsv" --roi-methods-json "$out/neural_roi_methods.json"
 ```
 
-Rebuild with `--roi-measures "$new_roi_dir/activation_roi.tsv"
---roi-methods-json "$new_roi_dir/activation_roi_methods.json"`.
-If a different extraction/support is approved, supply its provenance and
-values explicitly. Participant-specific `neural_runs` must match Cooper's
-retained runs exactly.
-
-**H3:** the [Linux2 inventory](../logs/records/20261216-080108_wave1-group-inputs-20261216-080108-3641317.md)
-found the existing full-trial VS PPI, not a verified phase-resolved DMN cohort.
-The [technical pilot passed](../logs/records/20261216-113439_dmn-nppi-pilot-20261216-113439-2177967.md).
-Use the [RF1-only production workflow](DMN_NPPI_WAVE1.md) for DMN physiology
-and whole-brain interaction maps. Its audited input table is not a VS extraction.
-For a candidate,
-verify subject/session/retained L1 parents, canonical outcome and decision
-timing, 6-mm harmonized input/no additional smoothing, confounds, WM/CSF or
-network nuisance treatment as applicable, physiological time series, exact
-DMN component/derivation and VS localization, interaction vectors in actual
-`design.con`, and COPE/VARCOPE, grid and estimability. Before extracting K,
-freeze the VS localizer and support rule. Do not
-use the physiology/main-network contrast or substitute vmPFC for the DMN.
-
-After verification, import the signed connectivity estimates as `K_FS` and
-`K_FC`, with retained `neural_runs` and separate metadata for each column:
-`method` = `smith_dmn_nppi_localized_vs_target` or
-`localized_vs_seed_smith_dmn_target`, `timing` = `phase_resolved_outcome`,
-`contrast` = `FS` or `FC`, plus specific `source` and `roi_provenance`.
-For externally derived V use `localized_vs_activation` and the same fields.
-For example, combine separately verified V and K using the participant/visit
-keys (never row position); K can accompany the surveys while V is supplied
-as a separate ROI table. Estimates must represent the same retained runs.
+The builder checks the participant and visit keys and exact retained runs.
+Keep individual measures private; only the aggregate run record goes to Git.
 
 ## Run group models after the corresponding inputs are approved
 

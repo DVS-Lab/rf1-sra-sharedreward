@@ -11,50 +11,76 @@ import numpy as np
 from wave1_handoff import index, need, private_target, rows, sha, tsv
 
 
-def extract(table, mask, note, out):
+def extract(table, mask, note, out, dmn_table=None):
+    """Estimate signed mean COPEs on one common support. No map-specific voxel sets."""
     need(note.read_text().strip(), "Missing VS localization/threshold/independence decision")
-    by=index(rows(table), "participant_id","contrast")
-    ids=sorted({pid for pid,_ in by});need(ids and len(by)==2*len(ids),"Require FS and FC for every participant")
-    roi=nib.load(str(mask));raw=roi.get_fdata(dtype=np.float32)
-    need(raw.ndim==3 and set(np.unique(raw))=={0,1},"Supply a nonempty, binary localized VS mask")
-    region=raw>0
+    tables = {"V": (table, "phase_resolved_activation", "localized_vs_activation")}
+    if dmn_table:
+        tables["K"] = (dmn_table, "phase_resolved_dmn_nppi", "smith_dmn_nppi_localized_vs_target")
+    data = {key: index(rows(path), "participant_id", "contrast") for key, (path, _, _) in tables.items()}
+    ids = sorted({pid for pid, _ in data["V"]})
+    expected = {(pid, c) for pid in ids for c in ("FS", "FC")}
+    need(ids and all(set(by) == expected for by in data.values()), "Require identical FS and FC participant sets")
+    roi = nib.load(mask)
+    raw = roi.get_fdata(dtype=np.float32)
+    need(raw.ndim == 3 and set(np.unique(raw)) == {0, 1}, "Supply a nonempty binary localized VS mask")
+    region = raw > 0
+
     def values(path):
-        im=nib.load(str(path))
-        need(im.shape==roi.shape and np.allclose(im.affine,roi.affine,rtol=0,atol=1e-4),"ROI/image grid differs; do not silently resample")
-        return im.get_fdata(dtype=np.float32)[region]
-    support=np.ones(int(region.sum()),dtype=bool); cov=[]; counts={}
+        im = nib.load(path)
+        need(im.shape == roi.shape and np.allclose(im.affine, roi.affine, rtol=0, atol=1e-4),
+             f"ROI/image grid differs: {path}")
+        v = im.get_fdata(dtype=np.float32)[region]
+        need(np.isfinite(v).all(), f"Nonfinite value in localized VS: {path}")
+        return v
+
+    support = np.ones(int(region.sum()), dtype=bool)
+    estimates, cov = {}, []
+    for key, by in data.items():
+        for pid in ids:
+            for c, n in (("FS", "14"), ("FC", "16")):
+                r = by[pid, c]
+                need(r["family"] == tables[key][1] and r["session_id"] == "ses-01" and
+                     r["cope"] == n and r["live_check"] == "passed" and
+                     r["runs"] == data["V"][pid, "FS"]["runs"] and r["runs"] in ("1", "2", "1,2"),
+                     f"Unverified source or different runs: {pid} {key}_{c}")
+                v, m = values(r["varcope_path"]), values(r["mask_path"])
+                need((v[m > 0] >= 0).all(), f"Negative in-mask variance: {pid} {key}_{c}")
+                valid = (m > 0) & (v > 0)
+                support &= valid
+                estimates[pid, key, c] = values(r["cope_path"])
+                cov.append(dict(participant_id=pid, session_id="ses-01", runs=r["runs"],
+                                family=r["family"], contrast=c, localized_voxels=int(region.sum()),
+                                participant_supported_voxels=int(valid.sum())))
+    n = int(support.sum())
+    for item in cov:
+        item["common_voxels"] = n
+    tsv(out / "vs_coverage.tsv", cov[0].keys(), cov)
+    need(n > 0, "Empty common VS support; inspect coverage before extraction")
+    common = np.zeros(roi.shape, np.uint8)
+    common[region] = support
+    support_path = out / "common_vs_support.nii.gz"
+    nib.save(nib.Nifti1Image(common, roi.affine), support_path)
+    observations = []
     for pid in ids:
-        for c,n in [("FS","14"),("FC","16")]:
-            r=by[pid,c]
-            need(r["family"]=="phase_resolved_activation" and r["session_id"]=="ses-01" and
-                 r["cope"]==n and r["live_check"]=="passed" and r["runs"]==by[pid,"FS"]["runs"],
-                 "Need live-verified RF1 activation and consistent runs for each pair")
-            v=values(r["varcope_path"]); m=values(r["mask_path"])
-            need(np.isfinite(v).all() and np.isfinite(m).all(),"Nonfinite ROI variance or mask")
-            valid=(m>0)&(v>0)
-            counts[pid,c]=int(valid.sum()); support &= valid
-    n=int(support.sum());need(n>0,"Empty common VS support; inspect coverage before extraction")
-    observations=[]
-    for pid in ids:
-        row=dict(participant_id=pid,session_id="ses-01",neural_runs=by[pid,"FS"]["runs"])
-        for c in ("FS","FC"):
-            y=values(by[pid,c]["cope_path"])[support]
-            need(np.isfinite(y).all(),"Nonfinite COPE within ROI")
-            row["V_"+c]=float(y.mean(dtype=np.float64))
-            cov.append(dict(participant_id=pid,contrast=c,localized_voxels=int(region.sum()),
-                            participant_supported_voxels=counts[pid,c],common_voxels=n))
+        row = dict(participant_id=pid, session_id="ses-01", neural_runs=data["V"][pid, "FS"]["runs"])
+        for key in data:
+            for c in ("FS", "FC"):
+                row[f"{key}_{c}"] = float(estimates[pid, key, c][support].mean(dtype=np.float64))
         observations.append(row)
-    tsv(out/"activation_roi.tsv",observations[0].keys(),observations)
-    tsv(out/"vs_coverage.tsv",cov[0].keys(),cov)
-    common=np.zeros(roi.shape,np.uint8);common[region]=support
-    nib.save(nib.Nifti1Image(common,roi.affine,roi.header.copy()),str(out/"common_vs_support.nii.gz"))
-    provenance={k:{"method":"localized_vs_activation","timing":"phase_resolved_outcome","contrast":k[2:],
-                   "source":f"{table.resolve()}; sha256={sha(table)}",
-                   "roi_provenance":f"{mask.resolve()}; sha256={sha(mask)}; decision={note.resolve()}; sha256={sha(note)}; "
-                                    f"common mask + positive VARCOPE over both contrasts/all retained participants, {n} voxels"}
-                for k in ("V_FS","V_FC")}
-    (out/"activation_roi_methods.json").write_text(json.dumps(provenance,indent=2)+"\n")
-    return len(ids),int(region.sum()),n
+    base = "neural_roi" if dmn_table else "activation_roi"
+    provenance = (f"mask={mask.resolve()}; sha256={sha(mask)}; decision={note.resolve()}; sha256={sha(note)}; "
+                  f"common_vs_support.nii.gz sha256={sha(support_path)}; mask and positive variance for "
+                  f"all participants, contrasts and supplied families; {n} voxels")
+    methods = {}
+    for key, (path, _, method) in tables.items():
+        for c in ("FS", "FC"):
+            methods[f"{key}_{c}"] = dict(method=method, timing="phase_resolved_outcome", contrast=c,
+                                         source=f"{path.resolve()}; sha256={sha(path)}",
+                                         roi_provenance=provenance)
+    tsv(out / f"{base}.tsv", observations[0].keys(), observations)
+    (out / f"{base}_methods.json").write_text(json.dumps(methods, indent=2) + "\n")
+    return len(ids), int(region.sum()), n
 
 
 if __name__=="__main__":

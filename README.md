@@ -45,10 +45,10 @@ For Pari and Shenghan's RF1-only paper, use the [Wave 1 group-model handoff](doc
 It applies Cooper's existing run decisions to these images, distinguishes the earlier
 VS and DMN analyses, and keeps participant tables out of Git.
 
-The [DMN nPPI pilot](docs/DMN_NPPI_PILOT.md) passed on Linux2. Use the
-[Wave 1 cohort launcher](docs/DMN_NPPI_WAVE1.md) for the 581 retained runs.
-This is a separate outcome-phase model; it does not replace activation or
-the pooled full-trial VS PPI.
+The [DMN nPPI cohort](docs/DMN_NPPI_WAVE1.md) passed on Linux2 (581 runs,
+315 people). For Pari and Shenghan, [localize VS and extract V and K](docs/WAVE1_VS.md)
+from the existing RF1 outcome-phase fits. Do not rerun L1/L2 or use the pooled
+full-trial VS PPI for these measures.
 
 ## L1 timing
 
