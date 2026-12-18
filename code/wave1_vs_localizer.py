@@ -258,7 +258,7 @@ if __name__ == "__main__":
     cli.add_argument("--output", type=Path, required=True)
     args = cli.parse_args()
     dest = private_target(args.output)
-    dest.mkdir(mode=0o700, parents=True)
+    dest.mkdir(parents=True)
     try:
         run(args.handoff.resolve(), dest)
     except Exception:

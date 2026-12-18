@@ -402,7 +402,7 @@ def main():
     need(not dest.exists(),"Output already exists; choose a new snapshot directory")
     dest.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent,prefix=".wave1-") as tmp:
-        out=Path(tmp)/"release";out.mkdir(mode=0o700)
+        out=Path(tmp)/"release";out.mkdir()
         summary=build(args,out)
         need(not dest.exists(),"Output appeared during build")
         out.rename(dest)

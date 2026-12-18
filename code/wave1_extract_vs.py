@@ -94,7 +94,7 @@ if __name__=="__main__":
     a=p.parse_args();a.output=private_target(a.output)
     need(not a.output.exists(),"Choose a new output directory");a.output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=a.output.parent) as tmp:
-        out=Path(tmp)/"roi";out.mkdir(mode=0o700)
+        out=Path(tmp)/"roi";out.mkdir()
         total,region,common=extract(a.activation_inputs,a.localized_vs_mask,a.localizer_decision,out)
         need(not a.output.exists(),"Output appeared during build");out.rename(a.output)
     print(f"CHECK PASSED: {total} participants, two phase-resolved activation estimates each; shared support {common}/{region} VS voxels.")

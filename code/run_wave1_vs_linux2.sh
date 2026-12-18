@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # One fresh group fit, then matched activation and DMN nPPI extraction.
 set -euo pipefail
-umask 077
 source "$(dirname "${BASH_SOURCE[0]}")/dmn_nppi_env.sh"
 [[ $# == 0 ]] || { echo "Usage: bash code/run_wave1_vs_linux2.sh" >&2; exit 2; }
 command -v flameo >/dev/null
