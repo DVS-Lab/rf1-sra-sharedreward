@@ -1,5 +1,7 @@
 # 91k activation engineering pilot • opt-in only
 
+**December 2026:** [technical validation and launch notes](https://github.com/DVS-Lab/sharedreward-aging/blob/main/docs/cifti/TECHNICAL_VALIDATION.md). The shared `code/cifti/technical-engine` is called only by the aging technical-pilot driver. Phase fits live under RF1 engineering-v3/technical-v1/{original,adaptive}/phase. They are not full-trial data or production-approved coverage. Keep design and coverage receipts intact. No upstream writes or cohort launch.
+
 ### Linux2 collaboration
 
 See [AGENTS.md](../../AGENTS.md). Private means off GitHub, not owner-only.
