@@ -1,0 +1,42 @@
+{
+  "sharedreward-aging/code/cifti/inventory.py": {
+    "before": "16ccf803795cf258d87e115e9a1d09235f07685bcd16929048d52bd74a839caa",
+    "after": "ffee3a3ea40439b466b4791055595ed08a68b07860b3a049eedcca6bd10311af"
+  },
+  "sharedreward-aging/code/cifti/older-ribbon-proxy": {
+    "before": "ade49ca60ac7064246fde07265bc1e49b4b22f2e8f5ded567e65652803878b28",
+    "after": "51a6bcff7b76c75db960962a74d79e89047a60bbb3bbb39fa3e3ffbcb165d4e6"
+  },
+  "sharedreward-aging/code/cifti/review-baseline": {
+    "before": "8b5308be51249f999e3242ff892d9f383ce23c8a8a6206f6be19cb4a2ae02e75",
+    "after": "640566e86a5a65a9aae1c85761428d80a9b9bee8a9f4361f05796615af03f429"
+  },
+  "sharedreward-aging/code/cifti/review-pilot": {
+    "before": "b9398f390d7cf6260f62198cb9d4ea0bffda4ec4e08248766cdaa60043b0aeab",
+    "after": "3975bbeb31cb72adc45ad8e8ff73e314caa61a72a08bbd95d4e52a84f34c0ae7"
+  },
+  "sharedreward-aging/code/cifti/review-tsnr": {
+    "before": "1be06268185494fec1e3196789d0e992eab0891bb40e79434016ca0a44aa6b62",
+    "after": "91375b2771d0c5a71dbafe29c1eeb29af1f6ddbd88b8c0f7f88ec7f21b53149b"
+  },
+  "sharedreward-aging/code/cifti/transfer.py": {
+    "before": "1bf13ad345381b851fd299157efc3addbff02da1c01f37717dde9ef1cb9305b8",
+    "after": "0e3b159b385d716e43fd3f329069fad33d1446cb0a84e7b97eb272957c72032e"
+  },
+  "rf1-sra-sharedreward/code/cifti/guards.py": {
+    "before": "101c688262b66a5bf5bdf59a104843674fd45fdb609e25c7dc902046051b3784",
+    "after": "112d900965017788fc8823f4a95ce34f194776792f65bf621d35382591b1f3c5"
+  },
+  "rf1-sra-sharedreward/code/cifti/pilot.py": {
+    "before": "05905dc7a5d1c608453cc22ae2909207f82991fc3cdca238cf0851032c3d3424",
+    "after": "ad660ed1e2ad7d81f3ca27dcd11bb5797bcafc8522920c02c43da1e9918e1c64"
+  },
+  "rf1-sra-sharedreward/code/cifti/ribbon-proxy": {
+    "before": "309bb6f2eb310badd416a17c056e8e9f4bd167f0c87010f2dd45190785e2ca01",
+    "after": "85d9647969ee60a90810f83762e9587b353c8daca0c1c1178993c74d7a622e3b"
+  },
+  "rf1-sra-sharedreward/code/cifti/stages.py": {
+    "before": "f5c6834d7d90721a06c6a8d900366538f6496b874aa59de193412c9403f18a47",
+    "after": "db9fdd10b82b33299e8a211bd1455b6c11cc0e0186c5631a5b38de3aa3c50348"
+  }
+}

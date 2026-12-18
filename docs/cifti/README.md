@@ -1,5 +1,19 @@
 # 91k activation engineering pilot • opt-in only
 
+### Linux2 collaboration
+
+See [AGENTS.md](../../AGENTS.md). Private means off GitHub, not owner-only.
+Use the lab login shell and check its inherited umask before launching. Keep
+sensitive scratch and secrets separate from published outputs. Do not copy
+modes from a workstation. Use Git fast-forwards for code updates.
+
+The RF1 `code/cifti/permission-compat.json` table maps **only** the exact file
+hashes of the audited permissions patch to prior computation keys (RF1
+`51cf68f4`, aging `da4ddb7e`). `source_sha256` records actual source hashes in
+new project metadata. A further edit uses its own digest. All data, container,
+configuration and result checks remain in force. Do not regenerate the table
+to bypass stale inputs or rewrite an old completion receipt.
+
 No FEAT/AFNI production writes. Only code/cifti, tests/cifti, docs/cifti and private, ignored derivatives/cifti-pilot/VERSION. The default is preview, --pilot opts into a bounded stage, --resume rechecks before skipping. No production switch. No invocation of run_logged, L1stats or the production fMRIPrep wrappers. Use python -B. Before deployment verify code/config checksums, remote, branch and local instructions. Do not push logs, data, plots with participant details, or manifests.
 
 ## Linux2 • engineering-v3

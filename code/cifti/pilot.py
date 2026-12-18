@@ -45,7 +45,6 @@ def arguments(aging=False):
         p.add_argument("--first-registration-reviewed", action="store_true")
     args = p.parse_args()
     cfg = json.loads(args.config.read_text())
-    os.umask(0o077)
     for name in [
         "OMP_NUM_THREADS",
         "OPENBLAS_NUM_THREADS",

@@ -6,7 +6,7 @@ import os
 import shutil
 import numpy as np
 import nibabel as nb
-from guards import RF, check, digest, write, table, signature, verified, transaction
+from guards import RF, computation_digest, check, digest, write, table, signature, verified, transaction
 from dense import axes, coverage, adaptive, scalar, LEFT, RIGHT
 from design import render, contract, fixed, IGNORE
 from film import fit
@@ -126,7 +126,7 @@ def process(stage, base, selected, cfg, template, evdir, variant, resume, source
         if stage == "smooth" or variant == "adaptive":
             verified(
                 base / "wb-hole",
-                signature({p.name: digest(p) for p in sorted((RF / "code/cifti").glob("*.py"))}),
+                signature({p.name: computation_digest(p) for p in sorted((RF / "code/cifti").glob("*.py"))}),
             )
             wb = shutil.which("wb_command")
             check(wb, "Workbench missing")

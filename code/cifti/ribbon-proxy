@@ -9,7 +9,7 @@ import numpy as np
 import nibabel as nb
 from scipy.ndimage import affine_transform, map_coordinates
 from guards import RF, UP, BASE, project, location, check, verified, rows, digest, signature
-from guards import transaction, lock, run, write, table
+from guards import transaction, lock, run, write, table, computation_digest
 from inspect_runs import unit, surfaces
 from dense import axes, fingerprint, scalar, LEFT, RIGHT
 
@@ -191,7 +191,6 @@ def main():
     p.add_argument("--pilot", action="store_true")
     p.add_argument("--resume", action="store_true")
     args = p.parse_args()
-    os.umask(0o077)
     project(RF, "rf1-sra-sharedreward")
     cfg = json.loads(args.config.read_text())
     base = location(RF, cfg)
@@ -205,7 +204,7 @@ def main():
         return print("Preview only:", len(data), "static mapping controls; no approval issued")
     adapter = RF / "code/cifti/wb_command"
     check(shutil.which("wb_command") == str(adapter), "select pilot adapter")
-    version = signature([digest(__file__), digest(SIF), digest(adapter), digest(args.manifest)])
+    version = signature([computation_digest(__file__), digest(SIF), digest(adapter), digest(args.manifest)])
     with lock(base):
         for r in data:
             d = base / "phase" / unit(r) / "coverage"

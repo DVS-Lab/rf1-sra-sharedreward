@@ -31,6 +31,18 @@ def digest(p):
         return h.hexdigest()
 
 
+def computation_digest(path):
+    """Retain restart keys only for the exact audited permission-only edits."""
+    path = Path(path).resolve()
+    actual = digest(path)
+    key = str(path.relative_to(RF.parent))
+    pairs = json.loads((RF / "code/cifti/permission-compat.json").read_text())
+    pair = pairs.get(key)
+    if pair and actual == pair["after"]:
+        return pair["before"]
+    return actual
+
+
 def signature(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -83,7 +95,8 @@ def project(root, name):
         changes=git(root, "status", "--short"),
         origin=origin,
         config_sha=digest(cfg),
-        code={p.name: digest(p) for p in sorted((root / "code/cifti").glob("*.py"))},
+        source_sha256={p.name: digest(p) for p in sorted((root / "code/cifti").glob("*.py"))},
+        code={p.name: computation_digest(p) for p in sorted((root / "code/cifti").glob("*.py"))},
     )
 
 
@@ -103,7 +116,7 @@ def location(root, cfg):
 
 def fresh_parent(path):
     check(path.resolve() == path and not path.is_symlink(), f"unsafe path {path}")
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.mkdir(parents=True, exist_ok=True)
     check(path.resolve() == path, "redirected parent")
 
 
@@ -114,7 +127,7 @@ def lock(base):
     def held():
         fresh_parent(base)
         with os.fdopen(
-            os.open(base / ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), "r+"
+            os.open(base / ".lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o666), "r+"
         ) as f:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             yield
@@ -149,7 +162,7 @@ def transaction(d, key, fun, resume=False):
         return
     fresh_parent(d.parent)
     tmp = d.with_name("." + d.name + "-" + str(time.time_ns()))
-    tmp.mkdir(mode=0o700)
+    tmp.mkdir()
     start = time.monotonic()
     try:
         fun(tmp)
