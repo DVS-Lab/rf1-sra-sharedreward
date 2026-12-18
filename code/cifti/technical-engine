@@ -1,0 +1,142 @@
+"""Bounded, non-inferential engineering demo. Not an acquisition-support certificate."""
+from pathlib import Path
+import json
+import shutil
+import nibabel as nb
+import numpy as np
+from guards import check, digest, git, RF, signature, transaction, verified, table, write
+from dense import adaptive, axes, components, estimate, scalar
+from design import fixed, IGNORE
+from film import fit
+from inspect_runs import unit, surfaces
+
+
+def read(p):
+    return json.loads(p.read_text())
+
+
+def load(p,b,names=None):
+    z=nb.load(p)
+    check(z.header.get_axis(1)==b and (not names or list(z.header.get_axis(0).name)==names),
+          "axis or label mismatch")
+    return z.get_fdata()
+
+
+def smooth(img,surf,valid,d,cfg):
+    local={}
+    for side,f in surf.items():
+        local[side]=d/(side+".surf.gii")
+        shutil.copyfile(f,local[side])
+        check(digest(local[side])==digest(f),"surface staging")
+    adaptive(img,local,valid,d,cfg)
+    t,b=axes(img,True)
+    result=nb.load(d/"adaptive.dtseries.nii")
+    u,v=axes(result,True)
+    y=result.get_fdata(dtype=np.float32)
+    check(t==u and b==v and np.isfinite(y).all() and not y[:,~valid].any(),"adaptive output")
+    log=read(d/"smoothing.json")
+    for name,sl,_,spec in components(b,local):
+        vals=list(estimate(y[:,sl],valid[sl],spec).values())
+        measured=None if None in vals else float(np.mean(vals))
+        rec=log[name]
+        check(measured==rec["achieved"],"recomputed achieved FWHM differs")
+        if rec["status"]=="within":
+            check(abs(measured-cfg["diagnostic_target_mm"])<=cfg["tolerance_mm"],"tolerance")
+        if rec["kernel"]==0:
+            check(np.array_equal(y[:,sl][:,valid[sl]],img.get_fdata(dtype=np.float32)[:,sl][:,valid[sl]]),
+                  "copy-through changed")
+    write(d/"verification.json",dict(proxy_only=True,axis_checked=True,achieved_remeasured=True))
+
+
+def combine(d,paths,b,names):
+    def stack(k):
+        return np.stack([load(p/(k+".dscalar.nii"),b,None if k=="dof" else names) for p in paths])
+    e,v=stack("cope"),stack("varcope")
+    df=np.broadcast_to(stack("dof"),e.shape)
+    valid=stack("valid")
+    co,va,nu,count=fixed(e,v,df,valid)
+    good=count==len(paths)
+    check(good[9].any() and np.array_equal(good,np.isfinite(co)&np.isfinite(va)&(va>0)), "L2 support")
+    if len(paths)==2:
+        a,c=e[:,good]
+        x,y=v[:,good]
+        check(np.allclose(co[good],(a*y+c*x)/(x+y)) and np.allclose(va[good],x*y/(x+y))
+              and np.allclose(nu[good],df[:,good].sum(0)), "two-run precision check")
+    else:
+        check(all(np.array_equal(z[good],w[0,good]) for z,w in [(co,e),(va,v),(nu,df)]),"passthrough")
+    for k,a in [("cope",co),("varcope",va),("dof",nu),("run_count",count)]:
+        scalar(d/(k+".dscalar.nii"),b,names,a)
+    write(d/"runs.json",list(map(str,paths)))
+
+
+def descriptive(d,people,b,names):
+    ids=list(people)
+    check(len(ids)==len(set(ids))==6 and len(names)==28,"bounded full-trial order")
+    x=np.ones((len(ids),1))
+    check(np.linalg.matrix_rank(x)==1,"rank")
+    table(d/"order.tsv",[dict(id=i,path=people[i],intercept=1) for i in ids])
+    write(d/"design.json",dict(columns=["intercept"],contrast=[1],model="descriptive only",N=len(ids)))
+    def stack(k):
+        return np.stack([load(p/(k+".dscalar.nii"),b,names) for p in people.values()])
+    e,v=stack("cope"),stack("varcope")
+    common=(np.isfinite(e)&np.isfinite(v)&(v>0)).all(0)
+    for i in IGNORE:
+        common[i-1]=False
+    check(all(g.any() or i+1 in IGNORE for i,g in enumerate(common)),"empty common support")
+    scalar(d/"common.dscalar.nii",b,names,common)
+    scalar(d/"descriptive.dscalar.nii",b,names,np.where(common,e.mean(0),np.nan))
+    write(d/"counts.json",dict(common=common.sum(1).tolist(),proxy_only=True,N=len(ids)))
+
+def execute(base,rf,jobs,receipts,cfg,variant,resume):
+    check(len(jobs)==len(receipts)==10 and variant in ("original","adaptive"),"pilot scope")
+    eng=Path(__file__).resolve()
+    provenance=dict(engine=digest(eng),film=digest(shutil.which("film_gls")),proxy_only=True)
+    if variant=="adaptive":
+        verified(base/"wb-hole")
+        provenance.update(workbench=digest(shutil.which("wb_command")),image=digest(cfg["image"]))
+    grouped={}
+    labels={}
+    for r,folder,qc in jobs:
+        u=unit(r)
+        img=nb.load(r["cifti"])
+        _,b=axes(img,True)
+        surf=surfaces(r)
+        trial=base/"technical-v1"
+        proof=trial/"checks"/u
+        valid=load(proof/"proxy-only.dscalar.nii",b)[0]==1
+        factor=read(proof/"support.json")["normalizer"]
+        inputs=[receipts[u],provenance,variant]
+        if variant=="adaptive":
+            target=trial/"smoothing"/u
+            transaction(target,signature(inputs),lambda d:smooth(img,surf,valid,d,cfg),resume)
+            inputs.append(digest(target/"complete.json"))
+            img=nb.load(target/"adaptive.dtseries.nii")
+        for family,owner in [("fulltrial",base),("phase",rf)]:
+            if family=="phase" and r["dataset"]!="rf1":
+                continue
+            design=owner/family/u/"design"
+            names=[f"{i}: {n}" for i,n in enumerate(read(design/"design-audit.json")["names"],1)]
+            check(names==labels.setdefault(family,names),"labels")
+            model=owner/"technical-v1"/variant/family
+            dest=model/"L1"/u
+            def first(d):
+                _,support=fit(img,surf,valid,design,names,d,factor)
+                check(all(m.any() or i+1 in IGNORE for i,m in enumerate(support))
+                      and not support[:,~valid].any(),"contrast support")
+                check(axes(nb.load(d/"residual.dtseries.nii"))==axes(img),"residual axes")
+                write(d/"source.json",dict(design=design,series=img.get_filename(),proxy=proof,
+                    rf_revision=git(RF,"rev-parse","HEAD"),technical_only=True))
+            transaction(dest,signature([family,inputs]),first,resume)
+            who=u.rsplit("_run-",1)[0]
+            grouped.setdefault((family,model),{}).setdefault(who,[]).append(dest)
+    for (family,model),groups in grouped.items():
+        people={}
+        names=labels[family]
+        for who,paths in sorted(groups.items()):
+            dest=model/"L2"/who
+            key=signature([who,[digest(p/"complete.json") for p in paths]])
+            transaction(dest,key,lambda d:combine(d,paths,b,names),resume)
+            people[who]=dest
+        if family=="fulltrial":
+            key=signature({i:digest(p/"complete.json") for i,p in people.items()})
+            transaction(model/"L3-descriptive",key,lambda d:descriptive(d,people,b,names),resume)
