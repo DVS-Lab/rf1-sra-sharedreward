@@ -1,0 +1,15 @@
+#!/bin/bash
+# Linux2 pilot-only adapter: Workbench 2.0.1 in the existing fMRIPrep SIF.
+set -eu
+projects=/ZPOOL/data/projects
+rf=$projects/rf1-sra-sharedreward/derivatives/cifti-pilot
+ag=$projects/sharedreward-aging/derivatives/cifti-pilot
+here=$(pwd -P)
+case "$here" in
+    "$rf"/*|"$ag"/*) ;;
+    *) echo 'Run only from an isolated pilot working directory.' >&2; exit 2 ;;
+esac
+source_dir=$projects/rf1-sra-linux2/derivatives/fmriprep
+exec apptainer exec --cleanenv --containall --no-mount hostfs \
+    -B "$source_dir:$source_dir:ro" -B "$here:$here:rw" --pwd "$here" \
+    /ZPOOL/data/tools/fmriprep-25.2.5.simg wb_command "$@"

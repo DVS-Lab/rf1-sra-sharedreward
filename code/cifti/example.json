@@ -1,0 +1,11 @@
+{
+  "version": "engineering-v3",
+  "production": false,
+  "final_target_mm": null,
+  "diagnostic_target_mm": 5,
+  "tolerance_mm": 0.35,
+  "max_iterations": 5,
+  "threads": 2,
+  "independent_rois": {},
+  "support_root": null
+}

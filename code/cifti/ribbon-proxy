@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""RF1 pre-fill geometry diagnostics only. Never creates model admission sidecars."""
+from pathlib import Path
+import argparse
+import json
+import shutil
+import os
+import numpy as np
+import nibabel as nb
+from scipy.ndimage import affine_transform, map_coordinates
+from guards import RF, UP, BASE, project, location, check, verified, rows, digest, signature
+from guards import transaction, lock, run, write, table
+from inspect_runs import unit, surfaces
+from dense import axes, fingerprint, scalar, LEFT, RIGHT
+
+SIF = Path("/ZPOOL/data/tools/fmriprep-25.2.5.simg")
+TF = Path("/ZPOOL/data/tools/templateflow/tpl-fsLR")
+
+
+def pull(path):
+    # ANTs resampling uses output (T1w) -> input (boldref) point coordinates, LPS.
+    lines = path.read_text().splitlines()
+    check(len(lines) == 5 and "AffineTransform_" in lines[2], "expected one ITK affine")
+    v = np.array(lines[3].split()[1:], float)
+    c = np.array(lines[4].split()[1:], float)
+    m = np.eye(4)
+    m[:3, :3] = v[:9].reshape(3, 3)
+    m[:3, 3] = c - m[:3, :3] @ c + v[9:]
+    check(abs(np.linalg.det(m[:3, :3]) - 1) < 0.02, "review nonrigid transform")
+    flip = np.diag([-1, -1, 1, 1])
+    return flip @ m @ flip
+
+
+def paths(r, rois):
+    tag = f"sub-{r['subject']}_ses-01"
+    base = UP / "derivatives/fmriprep" / ("sub-" + r["subject"]) / "ses-01"
+    a = base / "anat"
+    prefix = f"{tag}_task-sharedreward_run-{r['run']}"
+    files = dict(rois)
+    files.update(anat=a / (tag + "_desc-brain_mask.nii.gz"),
+                 t1=a / (tag + "_desc-preproc_T1w.nii.gz"),
+                 xfm=base / "func" / (prefix + "_from-boldref_to-T1w_mode-image_desc-coreg_xfm.txt"),
+                 warp=a / (tag + "_from-MNI152NLin6Asym_to-T1w_mode-image_xfm.h5"),
+                 native=base / "func" / (prefix + "_part-mag_desc-brain_mask.nii.gz"),
+                 mni=Path(r["mask"]), series=Path(r["cifti"]))
+    for h, name in zip("LR", (LEFT, RIGHT)):
+        for k, ext in dict(white="white.surf.gii", pial="pial.surf.gii", mid="midthickness.surf.gii",
+                           sphere="space-fsLR_desc-msmsulc_sphere.surf.gii",
+                           roi="desc-cortex_mask.label.gii").items():
+            files[h + k] = a / f"{tag}_hemi-{h}_{ext}"
+        files[h + "dst"] = surfaces(r)[name]
+        files[h + "target"] = TF / f"tpl-fsLR_hemi-{h}_den-32k_sphere.surf.gii"
+        files[h + "atlas"] = UP / "derivatives/freesurfer" / tag / "label" / (h.lower() + "h.aparc.annot")
+    for i, f in enumerate(sorted((base / "log").glob("*/fmriprep.toml"))):
+        files[f"log{i}"] = f
+        check(all(v in f.read_text().splitlines() for v in
+                  ['version = "25.2.5"', 'cifti_output = "91k"', 'run_msmsulc = true',
+                   'project_goodvoxels = false']), "review original options")
+    check("log0" in files and "MNI152NLin6Asym" in files["mni"].name, "need registration provenance")
+    return files
+
+
+def metric(path, values):
+    g = nb.gifti.GiftiImage()
+    for a in values:
+        field = nb.gifti.GiftiDataArray(a.astype("float32"), intent="shape")
+        field.coordsys = None
+        g.add_gifti_data_array(field)
+    nb.save(g, path)
+
+
+def mapped(img, points):
+    ijk = nb.affines.apply_affine(np.linalg.inv(img.affine), points)
+    return map_coordinates(img.get_fdata(), ijk.T, order=0, mode="constant") > 0
+
+
+def evaluate(d, r, files, signal_path):
+    from shutil import copyfile
+    t, b = axes(nb.load(files["series"]), True)
+    check(fingerprint(b) == r["axis"], "axis mismatch")
+    signal = nb.load(signal_path)
+    check(signal.header.get_axis(1) == b, "signal axis")
+    intensity = signal.get_fdata()[4] > 0
+    brain = nb.load(files["anat"])
+    native = nb.load(files["native"])
+    to_vox = np.linalg.inv(native.affine) @ pull(files["xfm"]) @ brain.affine
+    fov, mask = [affine_transform(a, to_vox, output_shape=brain.shape, order=0, mode="grid-constant")
+                 for a in (np.ones(native.shape, "uint8"), (native.get_fdata() > 0).astype("uint8"))]
+    check((mask <= fov).all(), "brain outside FOV")
+    anat = brain.get_fdata() > 0
+    dice = float(2 * (anat & (mask > 0)).sum() / (anat.sum() + mask.sum()))
+    check(dice > 0.7, "gross misregistration")
+    check(np.isin(nb.load(files["vm"]).get_fdata(), [0, 1]).all(), "ROI must be binary")
+    copyfile(files["vm"], d / "vm.nii.gz")
+    prep = UP / "derivatives/fmriprep"
+    run(["apptainer", "exec", "--cleanenv", "--containall", "--no-mount", "hostfs",
+         "--env", "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=2", "-B", f"{prep}:{prep}:ro",
+         "-B", f"{d}:{d}:rw", "--pwd", d, SIF, "antsApplyTransforms", "-d", "3",
+         "-i", "vm.nii.gz", "-r", files["anat"], "-t", files["warp"],
+         "-n", "NearestNeighbor", "-o", "vm-t1.nii.gz"], d)
+    vm = nb.load(d / "vm-t1.nii.gz").get_fdata() > 0
+    nb.save(nb.Nifti1Image(np.stack([fov, mask, vm], -1).astype("float32"), brain.affine), d / "sample.nii.gz")
+    names = ["static_FOV", "brain", "prefill_support", "ribbon_intersection",
+             "vmPFC", "OFC", "frontal_pole", "VS"]
+    data = np.full((len(names), len(b)), np.nan, dtype="float32")
+    weights = signal.get_fdata()[8]
+    for h, name in zip("LR", (LEFT, RIGHT)):
+        f = lambda k: files[h + k]
+        copyfile(f("target"), d / f"{h}.sphere.surf.gii")
+        run(["wb_command", "-volume-to-surface-mapping", "sample.nii.gz", f("mid"),
+             h + ".mapped.func.gii", "-ribbon-constrained", f("white"), f("pial"),
+             "-bad-vertices-out", h + ".bad.shape.gii"], d)
+        vals = [a.data for a in nb.load(d / (h + ".mapped.func.gii")).darrays]
+        good = nb.load(d / (h + ".bad.shape.gii")).darrays[0].data == 0
+        labels, _, atlas = nb.freesurfer.read_annot(f("atlas"))
+        check(labels.shape == good.shape and len(vals) == 3, "native vertices")
+        ofc = np.isin(labels, [atlas.index(k) for k in [b"medialorbitofrontal", b"lateralorbitofrontal"]])
+        pole = labels == atlas.index(b"frontalpole")
+        cortex = nb.load(f("roi")).darrays[0].data > 0
+        metric(d / (h + ".roi.shape.gii"), [cortex])
+        metric(d / (h + ".native.func.gii"), [vals[0], vals[1], (vals[1] > 0) & good, good, vals[2], ofc, pole])
+        run(["wb_command", "-metric-resample", h + ".native.func.gii", f("sphere"),
+             f"{h}.sphere.surf.gii", "ADAP_BARY_AREA", h + ".32k.func.gii", "-area-surfs",
+             f("mid"), f("dst"), "-current-roi", h + ".roi.shape.gii"], d)
+        pick = b.name == name
+        vals = np.stack([a.data for a in nb.load(d / (h + ".32k.func.gii")).darrays])
+        check(vals.shape == (7, 32492) and np.isfinite(vals).all(), "resampling failure")
+        data[:7, pick] = vals[:, b.vertex[pick]]
+    vol = b.volume_mask
+    xyz = nb.affines.apply_affine(b.affine, b.voxel[vol])
+    data[1, vol] = mapped(nb.load(files["mni"]), xyz)
+    data[7, vol] = mapped(nb.load(files["vs"]), xyz)
+    scalar(d / "proxy.dscalar.nii", b, names, data)
+    summaries = []
+    for label, ix in [("L", b.name == LEFT), ("R", b.name == RIGHT),
+                      ("subcortex", vol)] + [(k, data[i] >= 0.5) for i, k in enumerate(names) if i >= 4]:
+        check(ix.any(), "empty parcel " + label)
+        total = weights[ix].sum()
+        def fraction(arr):
+            return float(np.average(arr[ix], weights=weights[ix]))
+        volume = bool(vol[ix].all())
+        summaries.append(dict(unit=unit(r), region=label, n=int(ix.sum()), size=float(total),
+                              units="mm3" if volume else "mm2", signal=fraction(intensity),
+                              fov="" if volume else fraction(data[0]),
+                              mask_fraction=fraction(data[1]),
+                              no_mask_signal=fraction((data[1] < 1e-5) & intensity),
+                              partial="" if volume else fraction((data[1] >= 1e-5) & (data[1] < 0.99999)),
+                              all_sources_hit="" if volume else fraction(data[2] >= 0.99999)))
+    table(d / "regions.tsv", summaries)
+    write(d / "method.json", dict(mask_dice=dice, proxy=True, approved=False,
+          limitation="Static boldref footprint and mask resliced onto T1 grid, no motion/SDC replay; no dilation. Subcortex: resliced MNI mask only."))
+    plot(d, files, vm, mask, fov, b, data, brain, dice)
+
+
+def plot(d, files, vm, mask, fov, b, data, brain, dice):
+    os.environ["MPLCONFIGDIR"] = str(d / "mpl")
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+    fig, ax = plt.subplots(2, 3, figsize=(12, 7), layout="constrained")
+    img = nb.load(files["t1"]).get_fdata()
+    check(img.shape == brain.shape, "anatomy shape")
+    for i, x in enumerate([-10, 0, 10]):
+        vox = int(np.median(np.nonzero(vm)[0])) + x
+        pane = ax[0, i]
+        pane.imshow(img[vox].T, origin="lower", cmap="gray", vmax=np.percentile(img[vox],99.9))
+        pane.contour(mask[vox].T,[0.5],colors=["#50dad4"],linewidths=.6)
+        pane.contour(fov[vox].T,[0.5],colors=["#ffb429"],linewidths=.8)
+        pane.contour(vm[vox].T,[0.5],colors=["#fc5573"],linewidths=.9)
+        pane.set_title(f"T1 sagittal voxel {vox}")
+        pane.axis("off")
+    for i, name in enumerate([LEFT, RIGHT]):
+        pick = b.name == name
+        pos = nb.load(files["LR"[i]+"dst"]).agg_data("pointset")[b.vertex[pick]]
+        order = np.argsort(pos[:, 0] * (1 if i == 0 else -1))
+        pane = ax[1,i]
+        pane.scatter(*pos[order,1:].T,c=data[1,pick][order], s=2, cmap="viridis",vmin=0,vmax=1)
+        pane.set_title("LR"[i]+" medial • mask fraction")
+        pane.set_aspect("equal")
+        pane.axis("off")
+    ax[1,2].axis("off")
+    ax[1,2].text(0,.85, "Pilot proxy only\nCyan: BOLD brain mask\nOrange: static FOV\nRed: vmPFC\nPurple → yellow: 0 → 100%%\nMask Dice %.3f" % dice, va="top")
+    fig.savefig(d / "geometry.png",dpi=115)
+    plt.close(fig)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for field in ("manifest", "config", "vm", "vs"):
+        p.add_argument("--" + field, required=True, type=Path)
+    p.add_argument("--pilot", action="store_true")
+    p.add_argument("--resume", action="store_true")
+    args = p.parse_args()
+    os.umask(0o077)
+    project(RF, "rf1-sra-sharedreward")
+    cfg = json.loads(args.config.read_text())
+    base = location(RF, cfg)
+    check(args.manifest.name == "rf1.tsv" and args.manifest.parent.name == "inventory", "use inventory")
+    verified(args.manifest.parent)
+    data = [r for r in rows(args.manifest) if r["selection"]]
+    check(signature(sorted(unit(r) for r in data)) ==
+          "69375c477f6fa8dc4d90809b033e0e43a7699ec4e26bb486e65906dfbeb3650c", "pilot only")
+    check(RF == BASE / "rf1-sra-sharedreward" and all(r["retained"] == "1" for r in data), "scope")
+    if not args.pilot:
+        return print("Preview only:", len(data), "static mapping controls; no approval issued")
+    adapter = RF / "code/cifti/wb_command"
+    check(shutil.which("wb_command") == str(adapter), "select pilot adapter")
+    version = signature([digest(__file__), digest(SIF), digest(adapter), digest(args.manifest)])
+    with lock(base):
+        for r in data:
+            d = base / "phase" / unit(r) / "coverage"
+            verified(d)
+            signal = d / "support.dscalar.nii"
+            files = paths(r, {"vm": args.vm, "vs": args.vs})
+            hashes = {str(f): digest(f) for f in [*files.values(), signal]}
+            def action(dest):
+                write(dest / "sources.json", hashes)
+                evaluate(dest, r, files, signal)
+            transaction(base / "ribbon-proxy" / unit(r), signature([version, hashes]), action, args.resume)
+
+
+if __name__ == "__main__":
+    main()
